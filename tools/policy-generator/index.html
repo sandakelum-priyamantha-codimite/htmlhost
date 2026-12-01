@@ -20,7 +20,7 @@
     <details class="section" id="import">
       <summary>Import existing policy</summary>
       <div class="section-body">
-        <p class="help">Paste JSON in any of the three output formats (Admin console, plain JSON or policy file) to load it into the form.</p>
+        <p class="help">Paste any of the four output formats (Admin console, plain JSON, policy file or Windows .reg) to load it into the form.</p>
         <textarea id="import-text" class="mono" rows="7" spellcheck="false" aria-label="Policy JSON to import" placeholder='{ "allowedURLs": { "Value": ["https://*.example.com/*"] } }'></textarea>
         <div class="row">
           <button type="button" class="btn" id="import-btn">Load into form</button>
@@ -39,6 +39,7 @@
         <button type="button" role="tab" data-format="admin">Admin console</button>
         <button type="button" role="tab" data-format="plain">Plain JSON</button>
         <button type="button" role="tab" data-format="file">Linux / macOS file</button>
+        <button type="button" role="tab" data-format="reg">Windows .reg</button>
       </div>
       <p id="format-hint" class="hint"></p>
 
