@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Policy Generator</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Policy Generator</h1>
+    <p class="lead">Build the extension's managed policy. Fields left empty are left out of the output. Everything runs in this page; nothing is sent anywhere.</p>
+  </div>
+</header>
+
+<main class="wrap layout">
+  <div class="form-col">
+    <details class="section" id="import">
+      <summary>Import existing policy</summary>
+      <div class="section-body">
+        <p class="help">Paste JSON in any of the three output formats (Admin console, plain JSON or policy file) to load it into the form.</p>
+        <textarea id="import-text" class="mono" rows="7" spellcheck="false" aria-label="Policy JSON to import" placeholder='{ "allowedURLs": { "Value": ["https://*.example.com/*"] } }'></textarea>
+        <div class="row">
+          <button type="button" class="btn" id="import-btn">Load into form</button>
+          <span id="import-status" class="status" role="status"></span>
+        </div>
+        <ul id="import-notes" class="msgs"></ul>
+      </div>
+    </details>
+
+    <form id="form" autocomplete="off" novalidate></form>
+  </div>
+
+  <aside class="out-col">
+    <div class="panel">
+      <div class="tabs" role="tablist" aria-label="Output format">
+        <button type="button" role="tab" data-format="admin">Admin console</button>
+        <button type="button" role="tab" data-format="plain">Plain JSON</button>
+        <button type="button" role="tab" data-format="file">Linux / macOS file</button>
+      </div>
+      <p id="format-hint" class="hint"></p>
+
+      <div id="extid-field" class="field" hidden>
+        <div class="field-head"><label for="ext-id">Extension ID</label></div>
+        <input id="ext-id" type="text" class="mono" spellcheck="false" maxlength="40" placeholder="32 letters a–p">
+        <ul class="msgs" id="msgs-extId"></ul>
+      </div>
+
+      <div id="summary" class="summary" aria-live="polite"></div>
+      <textarea id="output" class="mono" readonly spellcheck="false" aria-label="Generated policy JSON"></textarea>
+
+      <div class="row actions">
+        <button type="button" class="btn primary" id="copy-btn">Copy</button>
+        <button type="button" class="btn" id="download-btn">Download</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="reset-btn">Reset</button>
+      </div>
+    </div>
+  </aside>
+</main>
+</body>
+</html>
