@@ -13,11 +13,12 @@ the form; fields left empty are left out. Pick an output format:
 | Admin console | Paste into Google Admin console → Apps & extensions → Users & browsers → extension → *Policy for extensions*. Each key is wrapped in `{"Value": ...}`. |
 | Plain JSON | The bare object `chrome.storage.managed` returns. For tests and docs. |
 | Linux / macOS file | `{"3rdparty": {"extensions": {"<id>": {...}}}}`, e.g. `/etc/opt/chrome/policies/managed/policy.json`. Needs the extension ID. |
+| Windows .reg | Registry file for `HKLM\SOFTWARE\Policies\Google\Chrome\3rdparty\extensions\<id>\policy`. Strings are `REG_SZ` values; lists are a subkey with values `"1"`, `"2"`…. The key is deleted first, so re-importing replaces the old policy. Downloaded as UTF-16LE with a BOM (what regedit expects). Import with `reg import policy.reg` as administrator. For Edge, change `Google\Chrome` to `Microsoft\Edge`. Needs the extension ID. |
 
 Errors (bad match pattern, bad pinned version, bad extension ID, bad `HH:MM`)
 block Copy and Download. Warnings and notes only inform.
 
-**Import** takes JSON in any of the three formats and fills the form, so an
+**Import** takes any of the four formats (JSON or .reg) and fills the form, so an
 existing policy can be edited. The form is also kept in `localStorage` between
 visits; **Reset** clears it.
 

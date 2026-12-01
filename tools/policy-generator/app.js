@@ -105,6 +105,7 @@ const FORMATS = {
   admin: 'Paste into Google Admin console → Apps & extensions → Users & browsers → select the extension → Policy for extensions.',
   plain: 'The bare policy object, as chrome.storage.managed returns it. For testing and docs.',
   file: 'Linux: save as /etc/opt/chrome/policies/managed/policy.json. macOS configuration profiles use the same 3rdparty → extensions → ID structure.',
+  reg: 'Windows: run as administrator (double-click, or reg import policy.reg). Writes HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\3rdparty\\extensions\\<ID>\\policy and replaces any policy already there for this extension. For Edge, change Google\\Chrome to Microsoft\\Edge.',
 };
 
 const STORAGE_KEY = 'policy-generator:v1';
@@ -447,6 +448,76 @@ function toPolicyFile(p, extId) {
   return { '3rdparty': { extensions: { [extId || '<extension-id>']: p } } };
 }
 
+const REG_ROOT = 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome\\3rdparty\\extensions';
+
+/**
+ * Windows .reg file. Strings are REG_SZ values on the extension's "policy"
+ * key; lists are a subkey with values named 1, 2, 3… (how Chrome reads list
+ * policies from the registry). The key is deleted first so entries left over
+ * from an older policy don't linger. Uses CRLF line endings.
+ */
+function toReg(p, extId) {
+  const base = `${REG_ROOT}\\${extId || '<extension-id>'}\\policy`;
+  const q = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  const lines = [
+    'Windows Registry Editor Version 5.00',
+    '',
+    "; Removes this extension's existing policy, then writes the new one.",
+    `[-${base}]`,
+    '',
+    `[${base}]`,
+  ];
+  const lists = [];
+  for (const [k, v] of Object.entries(p)) {
+    if (Array.isArray(v)) lists.push([k, v]);
+    else lines.push(`${q(k)}=${q(v)}`);
+  }
+  for (const [k, v] of lists) {
+    lines.push('', `[${base}\\${k}]`, ...v.map((s, i) => `"${i + 1}"=${q(s)}`));
+  }
+  return lines.join('\r\n') + '\r\n';
+}
+
+const RE_REG_HEADER = /^﻿?\s*(Windows Registry Editor Version 5\.00|REGEDIT4)/i;
+
+/** .reg text -> { obj, extId, notes }. Reads any hive and browser vendor path. */
+function parseReg(text) {
+  const notes = [];
+  const obj = {};
+  const lists = {};
+  let extId = '';
+  let section = null; // null = skip, '' = policy key, 'name' = list subkey
+  const unq = (s) => s.replace(/\\(.)/g, '$1');
+  const reKey = /^\[(-?)(.+)\]$/;
+  const reVal = /^"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"$/;
+
+  for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith(';') || RE_REG_HEADER.test(line)) continue;
+    const key = line.match(reKey);
+    if (key) {
+      section = null;
+      if (key[1] === '-') continue;
+      const m = key[2].match(/\\3rdparty\\extensions\\([^\\]+)\\policy(?:\\([^\\]+))?$/i);
+      if (!m) { notes.push(`Skipped key ${key[2]}.`); continue; }
+      if (!extId) extId = m[1];
+      else if (m[1] !== extId) { notes.push(`Skipped key for another extension, ${m[1]}.`); continue; }
+      section = m[2] || '';
+      continue;
+    }
+    const val = line.match(reVal);
+    if (!val) { notes.push(`Couldn't read line: ${line}`); continue; }
+    if (section === null) continue;
+    const name = unq(val[1]);
+    const value = unq(val[2]);
+    if (section === '') obj[name] = value;
+    else (lists[section] = lists[section] || []).push([Number(name), value]);
+  }
+  for (const [k, arr] of Object.entries(lists)) obj[k] = arr.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  if (!extId) throw new Error('No …\\3rdparty\\extensions\\<id>\\policy key found in the .reg file.');
+  return { obj, extId: extId === '<extension-id>' ? '' : extId, notes };
+}
+
 /* ---------- import ---------- */
 
 function typeOk(f, v) {
@@ -460,14 +531,24 @@ function typeOk(f, v) {
 /** Any supported format -> { policy, format, extId, notes }. Throws on unusable input. */
 function parseImport(text) {
   let obj;
-  try { obj = JSON.parse(text); } catch (e) { throw new Error('Not valid JSON: ' + e.message); }
-  if (!isObj(obj)) throw new Error('Expected a JSON object at the top level.');
-
   const notes = [];
   let format = 'plain';
   let extId = '';
 
-  if ('3rdparty' in obj) {
+  if (RE_REG_HEADER.test(text)) {
+    const reg = parseReg(text);
+    obj = reg.obj;
+    extId = reg.extId;
+    notes.push(...reg.notes);
+    format = 'reg';
+  } else {
+    try { obj = JSON.parse(text); } catch (e) { throw new Error('Not valid JSON or .reg: ' + e.message); }
+    if (!isObj(obj)) throw new Error('Expected a JSON object at the top level.');
+  }
+
+  if (format === 'reg') {
+    // already unpacked
+  } else if ('3rdparty' in obj) {
     const exts = isObj(obj['3rdparty']) ? obj['3rdparty'].extensions : null;
     if (!isObj(exts) || !Object.keys(exts).length) throw new Error('"3rdparty" has no "extensions" entry.');
     const ids = Object.keys(exts);
@@ -504,7 +585,7 @@ function doImport() {
   list.replaceChildren();
   status.className = 'status';
   const text = $('#import-text').value.trim();
-  if (!text) { status.textContent = 'Paste some JSON first.'; status.classList.add('err'); return; }
+  if (!text) { status.textContent = 'Paste a policy first.'; status.classList.add('err'); return; }
   let res;
   try { res = parseImport(text); } catch (e) {
     status.textContent = e.message;
@@ -512,9 +593,9 @@ function doImport() {
     return;
   }
   fillForm(res.policy);
-  if (res.format === 'file') extIdInput.value = res.extId;
+  if (res.format === 'file' || res.format === 'reg') extIdInput.value = res.extId;
   setFormat(res.format);
-  const names = { admin: 'Admin console', plain: 'plain JSON', file: 'policy file' };
+  const names = { admin: 'Admin console', plain: 'plain JSON', file: 'policy file', reg: 'Windows .reg' };
   status.textContent = `Loaded ${names[res.format]} format: ${plural(Object.keys(res.policy).length, 'key', 'keys')}.`;
   status.classList.add('ok');
   for (const n of res.notes) list.append(el('li', { class: 'msg warning' }, n));
@@ -523,6 +604,7 @@ function doImport() {
 /* ---------- output panel ---------- */
 
 let format = 'admin';
+let outputText = '';
 const output = $('#output');
 const extIdInput = $('#ext-id');
 const copyBtn = $('#copy-btn');
@@ -611,11 +693,16 @@ function render() {
 
   const { policy, messages } = buildPolicy(state);
   const extId = extIdInput.value.trim();
-  $('#extid-field').hidden = format !== 'file';
-  if (format === 'file') messages.push(...validateExtId(extId));
+  const needsId = format === 'file' || format === 'reg';
+  $('#extid-field').hidden = !needsId;
+  if (needsId) messages.push(...validateExtId(extId));
 
-  const out = format === 'admin' ? toAdmin(policy) : format === 'file' ? toPolicyFile(policy, extId) : policy;
-  output.value = JSON.stringify(out, null, 2) + '\n';
+  if (format === 'reg') outputText = toReg(policy, extId);
+  else {
+    const out = format === 'admin' ? toAdmin(policy) : format === 'file' ? toPolicyFile(policy, extId) : policy;
+    outputText = JSON.stringify(out, null, 2) + '\n';
+  }
+  output.value = outputText;
   $('#format-hint').textContent = FORMATS[format];
 
   const errors = showMessages(messages);
@@ -635,7 +722,7 @@ function flash(btn, text) {
 }
 
 async function copy() {
-  const text = output.value;
+  const text = outputText; // keeps CRLF for .reg (a textarea's value turns it into LF)
   let ok = false;
   try {
     if (navigator.clipboard && window.isSecureContext) {
@@ -653,9 +740,22 @@ async function copy() {
 }
 
 function download() {
-  const blob = new Blob([output.value], { type: 'application/json' });
+  let blob;
+  if (format === 'reg') {
+    // regedit reads "Version 5.00" files as UTF-16LE with a BOM; this keeps non-ASCII printer names intact.
+    const bytes = new Uint8Array(2 + outputText.length * 2);
+    bytes[0] = 0xff; bytes[1] = 0xfe;
+    for (let i = 0; i < outputText.length; i++) {
+      const c = outputText.charCodeAt(i);
+      bytes[2 + i * 2] = c & 0xff;
+      bytes[3 + i * 2] = c >> 8;
+    }
+    blob = new Blob([bytes], { type: 'text/plain' });
+  } else {
+    blob = new Blob([outputText], { type: 'application/json' });
+  }
   const url = URL.createObjectURL(blob);
-  const a = el('a', { href: url, download: 'policy.json' });
+  const a = el('a', { href: url, download: format === 'reg' ? 'policy.reg' : 'policy.json' });
   document.body.append(a);
   a.click();
   a.remove();
