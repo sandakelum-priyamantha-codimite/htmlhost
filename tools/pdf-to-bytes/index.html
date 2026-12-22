@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF to Byte Array</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>PDF to Byte Array</h1>
+    <p class="lead">Turn a PDF into a byte array you can paste into code. The file is read in this page; nothing is uploaded.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <label id="drop" class="drop" for="file">
+    <input id="file" type="file" accept="application/pdf,.pdf">
+    <span class="drop-title">Choose a PDF or drop it here</span>
+    <span id="file-info" class="drop-info">Any file works; non-PDFs get a warning.</span>
+  </label>
+  <ul id="msgs" class="msgs"></ul>
+
+  <div class="panel">
+    <div class="tabs" role="tablist" aria-label="Output format">
+      <button type="button" role="tab" data-format="dec">Decimal</button>
+      <button type="button" role="tab" data-format="hex">Hex</button>
+      <button type="button" role="tab" data-format="js">JavaScript</button>
+      <button type="button" role="tab" data-format="csharp">C#</button>
+      <button type="button" role="tab" data-format="java">Java</button>
+      <button type="button" role="tab" data-format="python">Python</button>
+      <button type="button" role="tab" data-format="base64">Base64</button>
+    </div>
+    <p id="format-hint" class="hint"></p>
+
+    <div class="row">
+      <label for="per-line">Bytes per line</label>
+      <input id="per-line" type="number" min="0" max="4096" step="1" value="16">
+      <span class="help">0 = one line</span>
+    </div>
+
+    <p id="summary" class="summary" aria-live="polite"></p>
+    <textarea id="output" class="mono" readonly spellcheck="false" aria-label="Byte array output" placeholder="Output appears here."></textarea>
+
+    <div class="row actions">
+      <button type="button" class="btn primary" id="copy-btn" disabled>Copy</button>
+      <button type="button" class="btn" id="download-btn" disabled>Download</button>
+      <span id="copy-status" class="status" role="status"></span>
+    </div>
+  </div>
+</main>
+</body>
+</html>
