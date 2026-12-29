@@ -110,12 +110,18 @@
   </div>
 
   <h2 class="group">Stress test</h2>
-  <p class="lead small">A heavy ~4&nbsp;MB file that must print as exactly 10 A4 pages: each sheet has an inline noise PNG, an SVG with thousands of vector marks and a dense data table.</p>
+  <p class="lead small">Heavy files that must print as exactly 10 A4 pages. The ~4&nbsp;MB test mixes a noise PNG, an SVG with thousands of vector marks and a dense data table on each sheet; the ~86&nbsp;MB test puts five large inline images on each sheet.</p>
   <div class="grid">
     <a class="card" href="heavy-a4.html">
       <div class="thumb"><div class="paper" style="width:85px;height:120px"></div></div>
       <h2>A4 heavy &times; 10 pages</h2>
       <p>~4 MB &middot; 10 &times; 210 &times; 297 mm</p>
+      <span class="open">Open test page &rarr;</span>
+    </a>
+    <a class="card" href="images-a4.html">
+      <div class="thumb"><div class="paper" style="width:85px;height:120px;background:linear-gradient(135deg,#d9a7c7,#9cc5a1,#a7b8e8)"></div></div>
+      <h2>A4 images &times; 10 pages</h2>
+      <p>~86 MB &middot; 50 inline PNG/JPEG images; slow to load</p>
       <span class="open">Open test page &rarr;</span>
     </a>
     <a class="card" href="backgrounds-a4.html">
